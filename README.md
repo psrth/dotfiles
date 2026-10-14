@@ -14,7 +14,28 @@ this repository began as more of a personal essay for [vim over emacs](https://e
 4. **skills:** tooling for my AI agents
  
 
-## instructions
+## components
+
+### features
+
+- **shell**: zsh with custom configuration
+- **prompt**: starship
+- **terminal**: cmux and ghostty
+- **development tools**: git, go, python (uv), node (nvm), bun, docker, etc.
+- **ai**: claude code, codex, opencode
+- **apps**: zed, brave, raycast, obsidian, figma, etc — all via homebrew
+
+### installing skills
+
+claude code skills live in `skills/`, one folder per skill. `setup.sh` symlinks each into `~/.claude/skills`. after adding or removing a skill, run:
+
+```bash
+bin/link-skills
+```
+
+it re-links every skill and drops links to skills that no longer exist.
+
+### setting up a new machine
 
 1. sign into the app store first (for mas apps)
 2. then, in the root directory, run:
@@ -36,24 +57,9 @@ cd ~/.dotfiles
 
 **then, by hand:**
 - **google drive:** open the app, sign into your personal account, then settings → my drive → **mirror files** → set the folder to `~/Desktop/psrth`
-- **copper:** the one app not available via homebrew (see manual installs)
+- **copper (shadcn):** not available through homebrew or the app store — install from its website
 
-## features
-
-- **shell**: zsh with custom configuration
-- **prompt**: starship
-- **terminal**: cmux and ghostty
-- **development tools**: git, go, python (uv), node (nvm), bun, docker, etc.
-- **ai**: claude code, codex, opencode
-- **apps**: zed, brave, raycast, obsidian, figma, etc — all via homebrew
-- **skills**: claude code skills in `skills/`, symlinked into `~/.claude/skills`
-
-## manual installs
-
-not available through homebrew or the app store:
-- copper (shadcn) — from its website
-
-## macos preferences
+### macos preferences
 
 `macos.sh` (run by `setup.sh`, safe to re-run) sets only what differs from the macos defaults:
 
@@ -63,7 +69,7 @@ not available through homebrew or the app store:
 - **trackpad:** fast tracking, physical click (no tap-to-click), two-finger right click
 - **desktop:** clicking the wallpaper doesn't reveal the desktop, no tiled window margins
 
-## cloud sync
+### cloud sync
 
 1. `dev`: repositories synced to github
 2. `icloud/obsidian`: syncs vault from icloud
@@ -77,31 +83,3 @@ not available through homebrew or the app store:
 2. if you only want the terminal setup, you can just copy the `ghostty_config`,`starship.toml`, and snippets from the `.zshrc` file.
 3. the setup script is a destructive action meant only for fresh machines — it will overwrite your existing dotfiles. make sure to backup before running the script.
 4. that being said — this setup is a breeze, takes 5 mins, will never use more than a couple gigs of storage, and will never slow down your machine. if you're brave enough, go for it.
-
-## cheatsheet
-
-```bash
-# navigation
-zd <query>          # jump to frecent dir (zoxide)
-zdi                 # pick interactively
-
-# files
-ll                  # list detailed
-lt                  # tree view (2 levels)
-bat <file>          # cat with syntax highlighting
-trash <file>        # safe delete
-
-# git
-g                   # git
-gw <branch>         # new worktree in .worktrees/, cd in, start claude
-gwd                 # remove current worktree + its branch
-fzf                 # fuzzy find (ctrl+r history, ctrl+t files)
-
-# python (all via uv)
-uv run python       # run python in the project env
-uv pip              # pip, but fast
-
-# config
-zconfig             # edit .zshrc
-reload              # source .zshrc
-```

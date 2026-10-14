@@ -88,13 +88,8 @@ if command -v cmux &> /dev/null && command -v codex &> /dev/null; then
     cmux hooks setup codex --yes || true
 fi
 
-# symlink claude code skills
-mkdir -p "$HOME/.claude/skills"
-for skill in "$DOTFILES_DIR"/skills/*/; do
-    name="$(basename "$skill")"
-    rm -rf "$HOME/.claude/skills/$name"
-    ln -s "${skill%/}" "$HOME/.claude/skills/$name"
-done
+# symlink claude code skills (rerun bin/link-skills after adding one)
+bash "$DOTFILES_DIR/bin/link-skills"
 
 # daily claude code + codex backup to icloud drive/agents (see bin/agents-backup)
 chmod +x "$DOTFILES_DIR/bin/agents-backup"
