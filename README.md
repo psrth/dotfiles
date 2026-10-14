@@ -27,13 +27,13 @@ this repository began as more of a personal essay for [vim over emacs](https://e
 
 ### installing skills
 
-claude code skills live in `skills/`, one folder per skill. `setup.sh` symlinks each into `~/.claude/skills`. after adding or removing a skill, run:
+the agent skills in `skills/` can be installed on their own with [skills](https://github.com/vercel-labs/skills):
 
 ```bash
-bin/link-skills
+npx skills add psrth/dotfiles
 ```
 
-it re-links every skill and drops links to skills that no longer exist.
+(on my machines, `setup.sh` symlinks them into `~/.claude/skills` instead — rerun `bin/link-skills` after adding one.)
 
 ### setting up a new machine
 
