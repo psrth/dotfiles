@@ -29,7 +29,7 @@ Read-only: the deliverable is the chat report, and fixes are applied only when t
 ## Where skills live
 
 - `~/.dotfiles/skills/` — live skills, tracked in git, symlinked into `~/.claude/skills/` (setup.sh recreates the links).
-- `~/.dotfiles/skills-wip/` — gitignored drafting area. New skills start here; promotion is a `mv` into `skills/` plus a symlink.
+- `~/.dotfiles/skills-wip/` — gitignored drafting area, symlinked like `skills/` so drafts are invocable. New skills start here; promotion is a `mv` into `skills/`, then `bin/link-skills`.
 - `<repo>/.claude/skills/` — project-scoped skills.
 
 ## Invocation

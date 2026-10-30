@@ -1,20 +1,23 @@
 #!/usr/bin/env bash
-# Symlink every skill in skills/ into ~/.claude/skills. Run after adding a
-# skill; setup.sh calls it too.
+# Symlink every skill in skills/ and skills-wip/ into ~/.claude/skills. Run
+# after adding or promoting a skill; setup.sh calls it too. A name in both
+# resolves to skills/.
 set -euo pipefail
 
 DOTFILES_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 mkdir -p "$HOME/.claude/skills"
 
-# drop links to skills that were deleted from skills/
+# drop links to skills that were deleted or moved out of skills/ or skills-wip/
 for link in "$HOME"/.claude/skills/*; do
-    if [[ -L "$link" && ! -e "$link" && "$(readlink "$link")" == "$DOTFILES_DIR/skills/"* ]]; then
-        rm "$link"
-    fi
+    [[ -L "$link" && ! -e "$link" ]] || continue
+    case "$(readlink "$link")" in
+        "$DOTFILES_DIR"/skills/* | "$DOTFILES_DIR"/skills-wip/*) rm "$link" ;;
+    esac
 done
 
-for skill in "$DOTFILES_DIR"/skills/*/; do
+for skill in "$DOTFILES_DIR"/skills-wip/*/ "$DOTFILES_DIR"/skills/*/; do
+    [[ -d "$skill" ]] || continue
     name="$(basename "$skill")"
     rm -rf "$HOME/.claude/skills/$name"
     ln -s "${skill%/}" "$HOME/.claude/skills/$name"
