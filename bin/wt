@@ -1,0 +1,143 @@
+#!/usr/bin/env bash
+# wt — one worktree layout for every harness: $WT_ROOT/<repo>/<branch-slug>
+# (default ~/.dev). T3 Code writes to the same root (Settings → Worktrees →
+# Worktree location), and Claude Code reaches it through the WorktreeCreate /
+# WorktreeRemove hooks in ~/.claude/settings.json, which call `wt hook …`.
+#
+#   wt new <branch> [base]   create (or reuse) a worktree; prints its path
+#   wt path <branch>         print the worktree path for a branch
+#   wt ls                    worktrees of the current repo
+#   wt rm [branch|path]      remove a worktree; deletes the branch only if merged
+#   wt move <path>           move an existing worktree into the layout, along
+#                            with its Claude Code conversations
+#   wt hook create|remove    Claude Code hook entry points (JSON on stdin)
+set -euo pipefail
+
+WT_ROOT="${WT_ROOT:-$HOME/.dev}"
+CLAUDE_PROJECTS="$HOME/.claude/projects"
+
+die() { echo "wt: $*" >&2; exit 1; }
+log() { echo "wt: $*" >&2; }
+
+# main checkout of the repo containing $1 (works from inside any worktree)
+main_root() {
+  local common
+  common="$(git -C "${1:-.}" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" ||
+    die "not inside a git repository: ${1:-.}"
+  dirname "$common"
+}
+repo_name() { basename "$(main_root "${1:-.}")"; }
+slug() { printf '%s' "$1" | tr '/+ ' '---'; }
+wt_path() { echo "$WT_ROOT/$(repo_name "${2:-.}")/$(slug "$1")"; }
+# Claude Code keys conversation folders by the cwd with non-alphanumerics → '-'
+claude_dir() { echo "$CLAUDE_PROJECTS/$(printf '%s' "$1" | sed 's/[^A-Za-z0-9]/-/g')"; }
+
+default_base() {
+  local root="$1" head
+  head="$(git -C "$root" symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null)" || head=""
+  echo "${head:-origin/main}"
+}
+
+cmd_new() {
+  local branch="${1:?usage: wt new <branch> [base]}" base="${2:-}" cwd="${3:-.}"
+  local root path
+  root="$(main_root "$cwd")"
+  path="$(wt_path "$branch" "$cwd")"
+  if [[ -d "$path" ]]; then
+    log "reusing $path"
+    echo "$path"; return
+  fi
+  mkdir -p "$(dirname "$path")"
+  git -C "$root" fetch --quiet origin 2>/dev/null || log "fetch failed; using local refs"
+  if git -C "$root" show-ref --verify --quiet "refs/heads/$branch"; then
+    git -C "$root" worktree add --quiet "$path" "$branch" >&2
+  elif git -C "$root" show-ref --verify --quiet "refs/remotes/origin/$branch"; then
+    git -C "$root" worktree add --quiet --track -b "$branch" "$path" "origin/$branch" >&2
+  else
+    base="${base:-$(default_base "$root")}"
+    git -C "$root" worktree add --quiet --no-track -b "$branch" "$path" "$base" >&2
+  fi
+  echo "$path"
+}
+
+cmd_rm() {
+  local target="${1:-.}" path branch root
+  if [[ -d "$target" ]]; then
+    path="$(git -C "$target" rev-parse --show-toplevel)"
+  else
+    path="$(wt_path "$target")"
+  fi
+  [[ -d "$path" ]] || die "no worktree at $path"
+  root="$(main_root "$path")"
+  [[ "$path" != "$root" ]] || die "refusing to remove the main checkout $root"
+  branch="$(git -C "$path" branch --show-current)"
+  git -C "$root" worktree remove "$path"
+  # merged = contained in origin's default branch (or whatever `branch -d` accepts)
+  if [[ -n "$branch" ]]; then
+    if git -C "$root" merge-base --is-ancestor "$branch" "$(default_base "$root")" 2>/dev/null; then
+      git -C "$root" branch -D "$branch" >/dev/null && log "deleted merged branch $branch"
+    elif git -C "$root" branch -d "$branch" >/dev/null 2>&1; then
+      log "deleted merged branch $branch"
+    else
+      log "kept branch $branch (not merged)"
+    fi
+  fi
+  rmdir "$(dirname "$path")" 2>/dev/null || true
+  echo "$path"
+}
+
+cmd_move() {
+  local src="${1:?usage: wt move <worktree-path> [name]}" name="${2:-}" root branch dest
+  src="$(cd "$src" && pwd -P)"
+  root="$(main_root "$src")"
+  [[ "$src" != "$root" ]] || die "refusing to move the main checkout $root"
+  branch="$(git -C "$src" branch --show-current)"
+  name="${name:-${branch:-$(basename "$src")}}"
+  dest="$WT_ROOT/$(basename "$root")/$(slug "$name")"
+  [[ "$src" != "$dest" ]] || { echo "$dest"; return; }
+  [[ ! -e "$dest" ]] || die "destination exists: $dest"
+  mkdir -p "$(dirname "$dest")"
+  git -C "$root" worktree move "$src" "$dest"
+  local from to
+  from="$(claude_dir "$src")"; to="$(claude_dir "$dest")"
+  if [[ -d "$from" ]]; then
+    mkdir -p "$to"
+    rsync -a "$from/" "$to/" && rm -rf "$from"
+    log "moved conversations → $to"
+  fi
+  echo "$dest"
+}
+
+cmd_ls() {
+  git -C "$(main_root .)" worktree list
+}
+
+cmd_hook() {
+  local input name cwd path
+  input="$(cat)"
+  case "${1:-}" in
+    create)
+      name="$(jq -r '.name // empty' <<<"$input")"
+      cwd="$(jq -r '.cwd // empty' <<<"$input")"
+      [[ -n "$name" ]] || die "hook create: no name in input"
+      # Claude Code slugs branch names by turning '/' into '+'
+      cmd_new "${name//+//}" "" "${cwd:-.}"
+      ;;
+    remove)
+      path="$(jq -r '.worktree_path // empty' <<<"$input")"
+      [[ -n "$path" ]] || die "hook remove: no worktree_path in input"
+      cmd_rm "$path" >/dev/null
+      ;;
+    *) die "usage: wt hook create|remove" ;;
+  esac
+}
+
+case "${1:-}" in
+  new) shift; cmd_new "$@" ;;
+  path) shift; wt_path "${1:?usage: wt path <branch>}" ;;
+  ls) cmd_ls ;;
+  rm) shift; cmd_rm "$@" ;;
+  move) shift; cmd_move "$@" ;;
+  hook) shift; cmd_hook "$@" ;;
+  *) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+esac

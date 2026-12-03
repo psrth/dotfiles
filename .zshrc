@@ -106,16 +106,7 @@ alias reload="source ~/.zshrc"
 # 7. FUNCTIONS
 # custom functions.
 # -------------------------
-gw() {
-  git pull && git worktree add ".worktrees/${1//\//-}" -b "$1" && cd ".worktrees/${1//\//-}" && claude
-}
-
-gwd() {
-  local branch=$(git branch --show-current)
-  local wt=$(git rev-parse --show-toplevel)
-  cd "$(git -C "$wt" worktree list --porcelain | grep -B2 "bare" | head -1 | sed 's/worktree //')" 2>/dev/null || cd ..
-  git worktree remove "$wt" && git branch -d "$branch"
-}
+# worktrees: use `wt` (~/.dotfiles/bin/wt) — they live in ~/.dev/<repo>/<branch>
 
 # -------------------------
 # 8. PROMPT
